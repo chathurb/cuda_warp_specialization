@@ -1,5 +1,7 @@
 #include "defs.h"
 
+const std::string kernelBodyTag = "kernel_body";
+
 class PreambleHandler : public MatchFinder::MatchCallback {
 public:
 	std::vector<ReadHint> &Hints;
@@ -8,7 +10,7 @@ public:
     PreambleHandler(Rewriter &R, std::vector<ReadHint> &H) : Rewrite(R), Hints(H) {}
 
     void run(const MatchFinder::MatchResult &Result) override {
-        const CompoundStmt *Body = Result.Nodes.getNodeAs<CompoundStmt>("kernel_body");
+        const CompoundStmt *Body = Result.Nodes.getNodeAs<CompoundStmt>(kernelBodyTag);
 
         if (!Body) return;
 
@@ -35,13 +37,17 @@ public:
             newCode += "(1, COMPUTE_THREADS_PER_CTA, COMPUTE_THREADS_PER_CTA);\n";
         }
 
-        // newCode += "if (threadIdx.x < COMPUTE_THREADS_PER_CTA) {\n";
-        newCode += original;
-        // newCode += "}\n";
+        newCode += "\nbool " + isComputeWarpBoolVarName + " = threadIdx.x < COMPUTE_THREADS_PER_CTA;\n";
 
-        // for (ReadHint r : Hints) {
-        //     newCode += "if (" + r.cuda_dma_obj_name + ".owns_this_thread()) {\n";
-        // }
+        newCode += "if (" + isComputeWarpBoolVarName + ") {";
+        newCode += original;
+        newCode += "}\n\n";
+
+        for (ReadHint r : Hints) {
+            newCode += "if (" + r.cuda_dma_obj_name + ".owns_this_thread()) {";
+            newCode += original;
+            newCode += "}\n";
+        }
 
         newCode += "}";
 
@@ -57,7 +63,7 @@ public:
     PreambleConsumer(Rewriter &R, std::vector<ReadHint> &H) : Handler(R, H) {
         auto kernelMatcher = functionDecl(
                 hasAttr(attr::CUDAGlobal),
-                hasBody(compoundStmt().bind("kernel_body"))
+                hasBody(compoundStmt().bind(kernelBodyTag))
             );
 
         Matcher.addMatcher(kernelMatcher, &Handler);

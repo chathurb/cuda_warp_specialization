@@ -24,8 +24,8 @@ int main(int argc, const char **argv) {
     std::string code = buffer.str();
 
     std::vector<ReadHint> hints = {
-        ReadHint{"x", "idx", "sdata_0", "dma_ld_0"},
-        ReadHint{"y", "idx", "sdata_1", "dma_ld_1"},
+        ReadHint{"x", "idx", "sdata_0", "dma_ld_0", "tmp_0"},
+        ReadHint{"y", "idx", "sdata_1", "dma_ld_1", "tmp_1"},
     };
 
     std::string output;
@@ -39,7 +39,7 @@ int main(int argc, const char **argv) {
     code = output;
     output.clear();
 
-    ok = runToolOnCodeWithArgs(std::make_unique<MyFrontendAction>(output), code, args);
+    ok = runToolOnCodeWithArgs(std::make_unique<MyFrontendAction>(output, hints), code, args);
 
     llvm::outs() << output;
 }
